@@ -1,0 +1,126 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+from sklearn.cluster import KMeans
+
+reviews_data = [
+    {"type": "Student",  "name": "Ali",       "course": "Artificial Intelligence", "rating": 5, "comment": "Very well organized!"},
+    {"type": "Student",  "name": "Sara",      "course": "Python Programming",      "rating": 4, "comment": "Good pace and content."},
+    {"type": "Teacher",  "name": "Sir Ahmed", "course": "Python Programming",      "rating": 5, "comment": "Students are very engaged."},
+    {"type": "Student",  "name": "Hassan",    "course": "Machine Learning",        "rating": 3, "comment": "Needs more practical sessions."},
+    {"type": "Teacher",  "name": "Sir Hassan","course": "Machine Learning",        "rating": 4, "comment": "Timetable works well for the class."},
+]
+
+# ── FIX 1: __init__ not init ──────────────────────────────────────────────────
+class Course:
+    def __init__(self, name, teacher, students):
+        self.name     = name
+        self.teacher  = teacher
+        self.students = students
+
+class Review:
+    def __init__(self, reviewer_type, name, course, rating, comment):
+        self.reviewer_type = reviewer_type
+        self.name          = name
+        self.course        = course
+        self.rating        = rating
+        self.comment       = comment
+
+# Course Data
+courses = [
+    Course("Artificial Intelligence", "Sir Ali",    40),
+    Course("Python Programming",      "Sir Ahmed",  35),
+    Course("Linear Algebra",          "Sir Usman",  25),
+    Course("COAL",                    "Sir Bilal",  30),
+    Course("Data Structures",         "Sir Hamza",  45),
+    Course("Machine Learning",        "Sir Hassan", 50),
+]
+
+course_names = [c.name for c in courses]
+
+# Time Slots
+time_slots = [
+    "08:00 AM - 09:00 AM",
+    "09:00 AM - 10:00 AM",
+    "10:00 AM - 11:00 AM",
+    "11:00 AM - 12:00 PM",
+    "12:00 PM - 01:00 PM",
+    "02:00 PM - 03:00 PM"
+]
+
+# Rooms
+classrooms    = [f"Classroom {i}" for i in range(1, 15)]
+lecture_halls = ["Lecture Hall 1", "Lecture Hall 2"]
+
+# K-Means (Room Assignment)
+student_counts = [[c.students] for c in courses]
+kmeans   = KMeans(n_clusters=2, random_state=0, n_init=10)
+clusters = kmeans.fit_predict(student_counts)
+
+# ── FIX 2: timetable.append was outside the for loop (wrong indentation) ──────
+timetable = []
+for i, course in enumerate(courses):
+    room = (
+        lecture_halls[i % 2]
+        if clusters[i] == max(clusters)
+        else classrooms[i % 14]
+    )
+    timetable.append({           # <-- indented inside the loop
+        "Course":    course.name,
+        "Teacher":   course.teacher,
+        "Time Slot": time_slots[i % len(time_slots)],
+        "Room":      room,
+        "Group":     "Large (Lecture Hall)" if clusters[i] == max(clusters) else "Small (Classroom)"
+    })
+
+df = pd.DataFrame(timetable)
+
+# TIMETABLE
+print("                      AI SMART TIMETABLE GENERATOR\n")
+print(df.to_string(index=False))
+
+# ENROLLMENT CHART
+bar_colors = [
+    "#2E75B6" if clusters[i] == max(clusters) else "#70AD47"
+    for i in range(len(courses))
+]
+
+plt.figure(figsize=(9, 5))
+plt.bar([c.name for c in courses], [c.students for c in courses], color=bar_colors)
+plt.title("Course Enrollment by Group")
+plt.ylabel("Number of Students")
+plt.xticks(rotation=20, ha="right")
+plt.legend(handles=[
+    Patch(facecolor="#2E75B6", label="Large Group (Lecture Hall)"),
+    Patch(facecolor="#70AD47", label="Small Group (Classroom)")
+])
+plt.tight_layout()
+print("\n Enrollment Chart:")
+plt.show(block=True)
+
+# REVIEWS
+print("                   REVIEWS SUMMARY\n")
+
+# ── FIX 3: Review() now works because __init__ is correct ─────────────────────
+reviews = [
+    Review(r["type"], r["name"], r["course"], r["rating"], r["comment"])
+    for r in reviews_data
+]
+
+rev_df = pd.DataFrame([{
+    "Type":    r.reviewer_type,
+    "Name":    r.name,
+    "Course":  r.course,
+    "Rating":  "★" * r.rating + "☆" * (5 - r.rating),
+    "Comment": r.comment
+} for r in reviews])
+
+print(rev_df.to_string(index=False))
+
+print("\n  Average Ratings per Course:")
+for cn in course_names:
+    course_reviews = [r for r in reviews if r.course == cn]
+    if course_reviews:
+        avg   = sum(r.rating for r in course_reviews) / len(course_reviews)
+        stars = "★" * round(avg) + "☆" * (5 - round(avg))
+        print(f"    {cn:<35} {stars}  ({avg:.1f}/5)")
